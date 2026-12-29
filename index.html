@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Parko · Прогулка · 14</title>
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Parko · Прогулка · 15</title>
 <style>nav,footer{opacity:var(--ui,1)}footer button.coin:disabled{filter:grayscale(.8) brightness(.66)}footer button.coin:enabled{cursor:pointer}footer button.coin:enabled:active{transform:scale(.94)}
 *{box-sizing:border-box;touch-action:none;user-select:none}
 :root{--d:clamp(48px,9vmin,82px);--gap:clamp(9px,2vmin,22px);--top:max(var(--gap),env(safe-area-inset-top))}
@@ -55,7 +55,10 @@ header .track b{flex:none;transition:none;border:0;width:calc(var(--d) - 5px + (
 header section:last-of-type{transform:none}
 .val{position:absolute;top:82%;background:#291e16;color:#fff4af;padding:1px 7px;border:1px solid #ffd66b;border-radius:12px;z-index:3;font:900 clamp(12px,2.1vmin,18px)/1.15 system-ui}
 #sinVal{background:#670e1d;color:white;border-color:#ff8c63}
-.changing .val{animation:throb .8s ease-in-out infinite alternate}
+.val{font-variant-numeric:tabular-nums}
+.changing .val:after{font-weight:1000;margin-left:3px}
+.changing[data-flow="pray"] #virtueVal:after,.changing[data-flow="party"] #sinVal:after{content:"↑"}
+.changing[data-flow="pray"] #sinVal:after,.changing[data-flow="party"] #virtueVal:after{content:"↓"}
 @keyframes throb{to{transform:scale(1.13);box-shadow:0 0 10px #ffb02c}}
 #dial,#beams,#dayLabel,#sun{position:fixed;pointer-events:none}
 #dial{width:var(--dial);top:calc(var(--below) + 8px);left:3%;filter:drop-shadow(0 3px 3px #24100299);text-align:center}
@@ -138,9 +141,19 @@ footer button:first-child:before{content:attr(data-left);position:absolute;left:
 <button id="discharge" hidden>Выписаться</button>
 </div>
 <script>
-function setBalance(value){const a=Math.max(0,Math.min(100,value));const shown=a===0?0:Math.ceil(a);
- if(virtueVal.textContent!==String(shown)){virtueVal.textContent=shown;sinVal.textContent=100-shown;}
- for(const [el,n] of [[angel,a],[devil,100-a]]){el.style.setProperty('--v',n/100);el.parentNode.setAttribute('aria-valuenow',Math.round(n*10)/10)}}
+function setBalance(value){
+ const a=Math.max(0,Math.min(100,value));
+ // Round once in tenths, then derive the opposite reading from the same integer.
+ const units=a===0?0:a===100?1000:Math.min(999,Math.max(1,Math.round(a*10)));
+ for(const [bar,label,amount,reading] of [[angel,virtueVal,a,units],[devil,sinVal,100-a,1000-units]]){
+   bar.style.setProperty('--v',amount/100);
+   const text=(reading/10).toFixed(1).replace('.',',');
+   if(label.textContent!==text){
+     label.textContent=text;
+     bar.parentNode.setAttribute('aria-valuenow',reading/10);
+   }
+ }
+}
 setBalance(50)
 for(let i=1;i<=12;i++){
  let t=i*Math.PI/6;
@@ -323,7 +336,7 @@ function begin(which){
  if(!atHome()||wardOpen||which==='pray'&&prayers>=3)return;
  duration=which==='pray'?[15,20,25][prayers++]:15.3;
  if(which==='pray'){tracks.mumble.playbackRate=15/duration;tracks.pray.playbackRate=15.3/duration;save()}
- healing=which==='party';if(healing){recover();taken=dose;}hp0=0;stop();keys.clear();initial=balance;mode=which;document.body.classList.add('changing');startAt=performance.now();total=elapsed=0;controls();
+ healing=which==='party';if(healing){recover();taken=dose;}hp0=0;stop();keys.clear();initial=balance;mode=which;document.body.dataset.flow=which;document.body.classList.add('changing');startAt=performance.now();total=elapsed=0;controls();
  for(const song of which==='party'?[tracks.party,tracks.sigh]:[tracks.pray,tracks.mumble]){
  song.currentTime=0;song.loop=true;song.play().catch(()=>{});
  }
@@ -435,7 +448,7 @@ function daily(dt){
  if(weak&&mode!=='party')hp=Math.max(0,hp-dt*.55);
  document.body.classList.toggle('night',night);
  dayLabel.classList.toggle('bad',weak);
- const label=night?'Ночь':busy()?(mode==='party'?'Грех ↑':'Целомудрие ↑'):sunny()&&sheltered()?(inShop()&&taken<dose?'В тени · '+Math.ceil(shopLeft)+' с':'Защита от солнца'):weak?'Здоровье ↓':'';
+ const label=night?'Ночь':busy()?(mode==='party'?'Грех ↑':'Целомудрие ↑ · Грех ↓'):sunny()&&sheltered()?(inShop()&&taken<dose?'В тени · '+Math.ceil(shopLeft)+' с':'Защита от солнца'):weak?'Здоровье ↓':'';
  if(dayLabel.textContent!==label)dayLabel.textContent=label;
  if(pills.dataset.count!=stock)pills.dataset.count=stock;
 }
@@ -520,7 +533,10 @@ function advance(){
  balance=clamp(initial+(mode==='pray'?2:-25)*(total/duration),0,100);
  if(healing){const earned=55*total/duration;hp=Math.min(100,hp+earned-hp0);hp0=earned;}setBalance(balance);
  if(balance<=0){gameOver('Грех 100');return}
- if(total>=duration){document.body.classList.remove('changing');for(const a of Object.values(tracks)){a.pause();a.currentTime=0}if(mode==='party')recover();elapsed=showTime;mode='inside';save()}
+ if(total>=duration){if(mode==='pray'){
+ const delta=(balance-initial).toFixed(1).replace('.',',').replace(/,0$/,'');
+ note(balance===initial?'Целомудрие на максимуме':'Целомудрие +'+delta+' · Грех −'+delta)
+ }document.body.classList.remove('changing');for(const a of Object.values(tracks)){a.pause();a.currentTime=0}if(mode==='party')recover();elapsed=showTime;mode='inside';save()}
  }
  controls()
 }
