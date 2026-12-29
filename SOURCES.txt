@@ -1,4 +1,4 @@
-Parko Game 10
+Parko Game 17
 beer.mp3 — BloopsSFX, Opening Can and Drinking from Can. CC0. Edited.
 https://freesound.org/people/BloopsSFX/sounds/645703/
 mumble.mp3 — frosthardr, gibberish mumbling and whispering.aif. CC0. Edited.
@@ -8,3 +8,6 @@ prayer.mp3 — орган
 cuckoo.mp3 — кукушка
 sex.mp3 — комический эффект дома
 sighs.mp3 — вздохи
+
+call.mp3 — edited voices from mumble.mp3 (CC0, frosthardr)
+ring.mp3 — synthesized double-tone mobile alert
