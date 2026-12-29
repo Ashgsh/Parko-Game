@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Parko · Прогулка · 11</title>
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Parko · Прогулка · 12</title>
 <style>nav,footer{opacity:var(--ui,1)}footer button.coin:disabled{filter:grayscale(.8) brightness(.66)}footer button.coin:enabled{cursor:pointer}footer button.coin:enabled:active{transform:scale(.94)}
 *{box-sizing:border-box;touch-action:none;user-select:none}
 :root{--d:clamp(48px,9vmin,82px);--gap:clamp(9px,2vmin,22px);--top:max(var(--gap),env(safe-area-inset-top))}
@@ -306,7 +306,7 @@ let lossReason='Не успел домой';function gameOver(reason=lossReason)
  ended=true;eventType='';stop();hp=0;healthUI();summary.textContent='День '+day+' · '+lossReason;
  lost.hidden=false;eventLock(true);save()
 }
-restart.onclick=()=>{window.removeEventListener("pagehide",save);try{localStorage.removeItem('parko.save9')}catch{}location.reload()};
+restart.onclick=()=>{window.removeEventListener("pagehide",save);try{localStorage.setItem('parko.save12','{}')}catch{}location.reload()};
 function nightEvent(dt){
  eventTime+=dt;
  if(eventType==='drink'){
@@ -378,7 +378,7 @@ function healthUI(){
 }
 function returningHome(){return mode==='travel'&&goal==='Дом'}
 function weather(dt){
- if(!playing||document.hidden||wardOpen){if(!playing){pills.dataset.count=stock;dayLabel.textContent='День '+day+' · У подъезда'}healthUI();return}
+ if(!playing||document.hidden||wardOpen){if(!playing){pills.dataset.count=stock;dayLabel.textContent='День '+day+(atHome()?' · Дома':' · У подъезда')}healthUI();return}
  let previous=clock;clock+=dt;daily(dt);if(eventType)return;
  
  let exposed=night?0:Math.max(0,Math.min(until,clock)-previous);
@@ -559,19 +559,30 @@ function morning(){
  if(mode==='party')taken=dose;
 }
 function save(){
- try{localStorage.setItem('parko.save9',JSON.stringify({lossReason,prayers,handled,ended,eventType,eventTime,runTime,dispatch,pos,clock,day,roll,dose,taken,stock,hp,balance,visits,eligible,remaining,wardOpen,weak,nextWeak,shopLeft}))}catch{}
+ try{localStorage.setItem('parko.save12',JSON.stringify({insideHome:atHome()||busy(),lossReason,prayers,handled,ended,eventType,eventTime,runTime,dispatch,pos,clock,day,roll,dose,taken,stock,hp,balance,visits,eligible,remaining,wardOpen,weak,nextWeak,shopLeft}))}catch{}
 }
 morning();
 try{
- const data=JSON.parse(localStorage.getItem('parko.save9'));
+ const currentSave=localStorage.getItem('parko.save12');
+ const data=JSON.parse(currentSave??localStorage.getItem('parko.save9'));
  if(data&&Number.isFinite(data.clock)){
  ({clock,day,roll,dose,taken,stock,hp,balance,visits,eligible,remaining,wardOpen,weak,nextWeak,shopLeft}=data);
  lossReason=data.lossReason||lossReason;prayers=data.prayers||0;handled=data.handled||0;ended=!!data.ended;
- if(data.eventType&&Array.isArray(data.pos)&&!wardOpen){
+ // Older saves cannot distinguish an accidental hospital teleport from consent.
+ const resetWard=currentSave===null&&!ended&&(wardOpen||data.eventType==='pickup'||data.eventType==='van');
+ if(resetWard){
+   if(wardOpen)eligible=day;
+   wardOpen=false;remaining=0;handled=day;
+   hp=Math.max(25,hp);
+ }
+ if(resetWard||(!wardOpen&&!data.eventType&&data.insideHome)){
+   pos=home;goal='Дом';mode='inside';
+ }else if(data.eventType&&Array.isArray(data.pos)&&!wardOpen){
  eventType=data.eventType;eventTime=data.eventTime;runTime=data.runTime;dispatch=data.dispatch;pos=data.pos;cx=pos[0];cy=pos[1];playing=true;mode='walk';night=true;document.body.classList.add('night');eventLock(true);
  if(eventType==='run')go(home);if(eventType==='van'){go(north);vanDir=-1}
  }
  nextWeak??=Infinity;until=dose?60*(day-1)+55:0;setBalance(balance);
+ if(currentSave===null)save();
  if(wardOpen){mode='inside';goal='Больница';pos=north;cx=pos[0];cy=pos[1]}
  }
 }catch{}
