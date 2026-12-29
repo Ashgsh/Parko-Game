@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Parko · Прогулка · 15</title>
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Parko · Прогулка · 16</title>
 <style>nav,footer{opacity:var(--ui,1)}footer button.coin:disabled{filter:grayscale(.8) brightness(.66)}footer button.coin:enabled{cursor:pointer}footer button.coin:enabled:active{transform:scale(.94)}
 *{box-sizing:border-box;touch-action:none;user-select:none}
 :root{--d:clamp(48px,9vmin,82px);--gap:clamp(9px,2vmin,22px);--top:max(var(--gap),env(safe-area-inset-top))}
@@ -385,13 +385,14 @@ function finishRun(){
  eventType='';eventLock(false);pos=home;goal='Дом';mode='inside';stop();controls();save();
  note('Успел домой! Осталось здоровья: '+Math.ceil(hp))
 }
-let lossReason='Не успел домой';function gameOver(reason=lossReason){lossReason=reason;admit.hidden=true;
- const inferno=reason==='Грех 100';
+let lossReason='Не успел домой',sinCause='';
+function gameOver(reason,action=''){lossReason=reason;sinCause=action;admit.hidden=true;
+ const inferno=reason==='Грех 100'&&balance===0&&(action==='pill'||action==='party'||action==='legacy');
  ended=true;eventType='';stop();mode='walk';elapsed=showTime;
  for(const sound of [...Object.values(tracks),beer,siren])sound.pause();
  document.body.classList.remove('changing');
  lost.classList.toggle('inferno',inferno);
- if(!inferno)hp=0;healthUI();summary.textContent='День '+day+' · '+lossReason;
+ if(!inferno)hp=0;healthUI();summary.textContent='День '+day+' · '+lossReason+(action==='pill'?' · Таблетка':action==='party'?' · Секс':'');
  lost.hidden=false;eventLock(true);save()
 }
 restart.onclick=()=>{window.removeEventListener("pagehide",save);try{localStorage.setItem('parko.save12','{}')}catch{}location.reload()};
@@ -406,7 +407,7 @@ function nightEvent(dt){
   const drain=runTime<=1.5?2:16;
   hp=Math.max(0,hp-drain*dt);
   dayLabel.textContent='Ночь '+day+' · Бегом домой! '+Math.ceil(hp)+' ♥';
-  if(!hp){gameOver();return}
+  if(!hp){gameOver('Не успел домой');return}
   if(runTime>=2&&dispatch){effect(siren);eventType='pickup';eventTime=0;stop();vanDir=pos[0]>890?1:-1}
  }else if(eventType==='pickup'){
   dayLabel.textContent='Ночь '+day+' · Едет скорая';
@@ -462,7 +463,7 @@ function healthUI(){
  const left=dose>0&&taken>=dose?1:0;pills.dataset.time='';
  const danger=!ended&&!wardOpen&&!eventType&&playing&&sunny()&&!sheltered()&&left<=0&&mode!=='party';
  document.body.classList.toggle('hot',!ended&&!wardOpen&&playing&&sunny()&&mode!=='party');document.body.classList.toggle('risk',danger);
- const warn=danger?(atHome()?'☀ ЖАРА!<small>'+(taken?'Ещё таблетка':'Нужна защита')+'</small>':inShop()?'☀ УКРОЙСЯ!<small>Тень исчезла</small>':'☀ УКРОЙСЯ!<small>Солнце обжигает</small>'):'';
+ const warn=danger?(atHome()?'☀ ЖАРА!<small>'+(taken?'Ещё таблетка':'Нужна защита')+'</small>':inShop()?'☀ УКРОЙСЯ!<small>Тень исчезла</small>':'☀ УКРОЙСЯ!<small>Здоровье ↓</small>'):'';
  if(sun.innerHTML!==warn)sun.innerHTML=warn;
 }
 
@@ -473,12 +474,23 @@ function weather(dt){
  let exposed=night?0:Math.max(0,Math.min(until,clock)-previous);
  if(inShop()&&taken<dose){const safe=Math.min(exposed,shopLeft);shopLeft-=safe;exposed-=safe}
  
- if(!sheltered()&&exposed>0&&!(mode==="party"&&healing))hp=Math.max(0,hp-exposed*2);
- if(hp<=0&&!busy()){gameOver('Здоровье закончилось');return}
+ const sunDamage=!sheltered()&&mode!=='party'?exposed*2:0;
+ const burned=hp>0&&sunDamage>=hp;
+ hp=Math.max(0,hp-sunDamage);
+ if(hp<=0){gameOver(burned?'Солнце · Здоровье 0':'Здоровье закончилось');return}
  if(!night&&hp>0&&hp<=20&&weak)dayLabel.textContent='Срочно домой!'
  healthUI()
 }
-pills.onclick=()=>{if(!atHome()||stock<=0||wardOpen)return;stock--;pills.dataset.count=stock;recover();hp=Math.min(100,hp+35);taken=Math.min(dose,taken+1);balance=Math.max(0,balance-15);setBalance(balance);if(balance<=0){gameOver('Грех 100');return}healthUI();save();note('Здоровье +35 · Грех +15'+(sunny()?(taken===dose?' · Защита':' · Ещё 1 табл.') :''))};
+function changeMorality(action,value){
+ const before=balance;
+ balance=clamp(value,0,100);
+ setBalance(balance);
+ if(before>0&&balance===0&&(action==='pill'||action==='party')){
+   gameOver('Грех 100',action);return true
+ }
+ return false
+}
+pills.onclick=()=>{if(ended||!atHome()||stock<=0||wardOpen)return;stock--;pills.dataset.count=stock;recover();hp=Math.min(100,hp+35);taken=Math.min(dose,taken+1);if(changeMorality('pill',balance-15))return;healthUI();save();note('Здоровье +35 · Грех +15'+(sunny()?(taken===dose?' · Защита':' · Ещё 1 табл.') :''))};
 function travel(type,p){
  if(busy()||mode==='bus'||wardOpen||eventType)return;playing=true;
  stop();keys.clear();mode='travel';goal=type;go(p)
@@ -530,9 +542,9 @@ function advance(){
  if(busy()){
  total=Math.min(duration,(performance.now()-startAt)/1000);
  elapsed=mode==='pray'?(total*15.3/duration)%showTime:total%showTime;
- balance=clamp(initial+(mode==='pray'?2:-25)*(total/duration),0,100);
- if(healing){const earned=55*total/duration;hp=Math.min(100,hp+earned-hp0);hp0=earned;}setBalance(balance);
- if(balance<=0){gameOver('Грех 100');return}
+ const nextBalance=initial+(mode==='pray'?2:-25)*(total/duration);
+ if(healing){const earned=55*total/duration;hp=Math.min(100,hp+earned-hp0);hp0=earned;}
+ if(changeMorality(mode,nextBalance))return;
  if(total>=duration){if(mode==='pray'){
  const delta=(balance-initial).toFixed(1).replace('.',',').replace(/,0$/,'');
  note(balance===initial?'Целомудрие на максимуме':'Целомудрие +'+delta+' · Грех −'+delta)
@@ -652,7 +664,7 @@ function morning(){
  if(mode==='party')taken=dose;
 }
 function save(){
- try{localStorage.setItem('parko.save12',JSON.stringify({insideHome:atHome()||busy(),lossReason,prayers,handled,ended,eventType,eventTime,runTime,dispatch,pos,clock,day,roll,dose,taken,stock,hp,balance,visits,eligible,remaining,wardOpen,weak,nextWeak,shopLeft}))}catch{}
+ try{localStorage.setItem('parko.save12',JSON.stringify({insideHome:atHome()||busy(),lossReason,sinCause,prayers,handled,ended,eventType,eventTime,runTime,dispatch,pos,clock,day,roll,dose,taken,stock,hp,balance,visits,eligible,remaining,wardOpen,weak,nextWeak,shopLeft}))}catch{}
 }
 morning();
 try{
@@ -660,7 +672,7 @@ try{
  const data=JSON.parse(currentSave??localStorage.getItem('parko.save9'));
  if(data&&Number.isFinite(data.clock)){
  ({clock,day,roll,dose,taken,stock,hp,balance,visits,eligible,remaining,wardOpen,weak,nextWeak,shopLeft}=data);
- lossReason=data.lossReason||lossReason;prayers=data.prayers||0;handled=data.handled||0;ended=!!data.ended;
+ sinCause=data.sinCause||'legacy';lossReason=data.lossReason||lossReason;prayers=data.prayers||0;handled=data.handled||0;ended=!!data.ended;
  // Older saves cannot distinguish an accidental hospital teleport from consent.
  const resetWard=currentSave===null&&!ended&&(wardOpen||data.eventType==='pickup'||data.eventType==='van');
  if(resetWard){
@@ -728,13 +740,13 @@ bird.onclick=()=>{
 };
 discharge.onclick=()=>{
  if(!wardOpen||remaining)return;
- visits++;wardOpen=false;ward.hidden=true;hp=100;recover();playing=true;mode='walk';
+ visits++;wardOpen=false;ward.hidden=true;hp=100;recover();healthUI();playing=true;mode='walk';
  document.querySelector('footer').inert=false;scene.inert=false;controls();save();note('Выписка · Здоровье 100')
 };
-if(ended)gameOver();else if(balance<=0&&!wardOpen)gameOver('Грех 100');else if(wardOpen)enterWard(true);else if(hp<1)hp=25;
+if(ended)gameOver(lossReason,sinCause);else if(wardOpen)enterWard(true);else if(hp<=0)gameOver('Здоровье закончилось');
 
 function tick(t){
- if(ended)return;if(!wardOpen&&balance<=0){gameOver('Грех 100');return}if(wardOpen){last=t;requestAnimationFrame(tick);return}
+ if(ended)return;if(wardOpen){last=t;requestAnimationFrame(tick);return}
  if(Math.floor(clock)!==lastSave){lastSave=Math.floor(clock);save()}
  let span=last?Math.max(0,(t-last)/1000):0,dt=Math.min(.05,span);last=t;if(eventType){nightEvent(dt);if(ended||wardOpen){requestAnimationFrame(tick);return}}else{advance();if(ended)return;if(!wardOpen)weather(Math.min(span,1));if(ended)return;if(wardOpen){requestAnimationFrame(tick);return}}
 
