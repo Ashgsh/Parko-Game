@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Parko · Прогулка · 7</title>
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Parko · Прогулка · 8</title>
 <style>nav,footer{opacity:var(--ui,1)}footer button.coin:disabled{filter:grayscale(.8) brightness(.66)}footer button.coin:enabled{cursor:pointer}footer button.coin:enabled:active{transform:scale(.94)}
 *{box-sizing:border-box;touch-action:none;user-select:none}
 :root{--d:clamp(48px,9vmin,82px);--gap:clamp(9px,2vmin,22px);--top:max(var(--gap),env(safe-area-inset-top))}
@@ -35,6 +35,20 @@ header{gap:1%}header section:nth-child(2){transform:none}#life{background:linear
 @media(max-width:360px){footer{gap:5px}}
 </style>
 <canvas id="scene"></canvas>
+<style>
+#nightSky{position:fixed;inset:0;pointer-events:none;background:linear-gradient(#050f36ed,#17205f90 55%,#16154171);opacity:0;transition:opacity .55s}
+.night #nightSky{opacity:1}.night canvas{filter:brightness(.7) saturate(.72)}
+#moon{position:absolute;top:calc(var(--top) + var(--d) + 10px);right:12%;width:clamp(54px,12vmin,104px);filter:drop-shadow(0 0 12px #fff3a1)}
+#nightSky i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fffadc;box-shadow:0 0 6px #fff;animation:twinkle 1s infinite alternate;animation-play-state:paused}
+.night #nightSky i{animation-play-state:running}
+@keyframes twinkle{from{opacity:.16;transform:scale(.5)}to{opacity:1;transform:scale(1.45)}}
+#dayLabel{position:fixed;top:calc(var(--top) + var(--d) + 4px);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;font:700 12px system-ui;color:#fff4d8;background:#112536e0;padding:5px 11px;border-radius:20px;box-shadow:0 1px 4px #0005}
+#dayLabel.bad{background:#841f28ef}
+#pills:before{content:attr(data-count);position:absolute;right:-5px;top:-7px;min-width:22px;line-height:22px;border-radius:50%;background:#153853;color:white;border:2px solid #ffdc72;z-index:3;font-size:15px}
+#pills:not([data-time=""]):after{font-size:12px;inset:auto 0 0;line-height:17px;border-radius:12px}
+</style>
+<div id="nightSky" aria-hidden="true"><svg id="moon" viewBox="0 0 100 100"><path d="M66 5 A46 46 0 1 0 94 67 A42 42 0 0 1 66 5" fill="#fff1a4" stroke="#fffbd8" stroke-width="2"/><path d="M70 18l3 10 10 3-10 3-3 10-3-10-10-3 10-3Z" fill="#fffcbd"/></svg></div>
+<div id="dayLabel"></div>
 <header><section><i class="coin"></i><div class="track" role="meter" aria-label="Ангел"><b id="angel"></b></div></section>
 <section><i class="coin" id="heart"><svg viewBox="0 0 64 64"><path d="M32 57Q-5 30 6 14Q16 0 32 15Q48 0 58 14Q69 30 32 57" fill="#148fff" stroke="#adfaff" stroke-width="3"/></svg><strong id="score">100</strong></i><div class="track" role="meter" aria-label="Здоровье"><b id="life"></b></div></section><section><i class="coin" style="--x:50%"></i><div class="track" role="meter" aria-label="Чёрт"><b id="devil"></b></div></section></header>
 
@@ -145,12 +159,12 @@ tracks.party.volume=.58;tracks.sigh.volume=.88;tracks.pray.volume=.72;
 function controls(){
  let homeOK=atHome();
  pray.disabled=party.disabled=!homeOK;
- hospital.disabled=busy()||mode==='bus'||(mode==='inside'&&goal==='Больница');pills.disabled=!homeOK||clock<shield;
+ hospital.disabled=busy()||mode==='bus'||(mode==='inside'&&goal==='Больница');pills.disabled=!homeOK||stock<=0;
 
 }
 function begin(which){
  if(!atHome())return;
- healSun=which==='party'&&sunny();hp0=0;stop();keys.clear();initial=balance;mode=which;startAt=performance.now();total=elapsed=0;controls();
+ healing=which==='party';if(healSun)recover();hp0=0;stop();keys.clear();initial=balance;mode=which;startAt=performance.now();total=elapsed=0;controls();
  for(const song of which==='party'?[tracks.party,tracks.sigh]:[tracks.pray]){
  song.currentTime=0;song.loop=true;song.play().catch(()=>{});
  }
@@ -158,30 +172,55 @@ function begin(which){
 pray.onclick=()=>begin('pray');party.onclick=()=>begin('party');
 const north=[265,398],boarding=[613,297],shops=[[585,248],[1080,256]];
 let hp=100,clock=0,nextSun=75+Math.random()*105,until=0,shield=0,rideStart=0,returnAt=-99,goal='Дом',healSun=false,hp0=100;
+let stock=4,day=1,night=false,weak=true,nextWeak=Infinity;
+for(let i=0;i<80;i++){
+ const star=document.createElement('i');
+ star.style.cssText='left:'+Math.random()*99+'%;top:'+Math.random()*53+'%;animation-delay:-'+Math.random()*3+'s;animation-duration:'+(Math.random()+.4)+'s';
+ nightSky.append(star)
+}
+function recover(){
+ weak=false;nextWeak=clock+22+Math.random()*48
+}
+function daily(dt){
+ const current=Math.floor(clock/60)+1;
+ if(current!==day){
+  day=current;stock=4;weak=true;
+  if(mode==='party'||clock<shield)recover();
+  note('Новое утро · 4 таблетки')
+ }
+ night=clock%60>=55;
+ if(clock>=nextWeak&&!weak&&mode!=='party'&&clock>=shield){weak=true;note('Здоровье падает · Вернись домой')}
+ if(weak&&mode!=='party')hp=Math.max(0,hp-dt*.55);
+ document.body.classList.toggle('night',night);
+ dayLabel.classList.toggle('bad',weak);
+ const label=(night?'Ночь ':'День ')+day+' · '+Math.ceil(60-clock%60)+' с'+(weak?' · Здоровье ↓':'');
+ if(dayLabel.textContent!==label)dayLabel.textContent=label;
+ if(pills.dataset.count!=stock)pills.dataset.count=stock;
+}
 let shopLeft=12;
 const inShop=()=>mode==='inside'&&(goal==='Maxima'||goal==='Rimi');
 const sheltered=()=>mode==='bus'||(mode==='inside'&&goal==='Больница')||(inShop()&&shopLeft>0)||((atHome()||busy())&&clock<shield);
-const sunny=()=>clock<until;
+const sunny=()=>!night&&clock<until;
 function note(msg){notice.textContent=msg;notice.style.opacity=1;clearTimeout(note.timer);note.timer=setTimeout(()=>notice.style.opacity=0,2300)}
 function healthUI(){
  life.style.width=hp+'%';life.parentElement.setAttribute('aria-valuenow',Math.round(hp));score.textContent=Math.round(hp);
  const left=Math.ceil(shield-clock);pills.dataset.time=left>0?left+'с':'';
- const danger=sunny()&&!sheltered()&&left<=0;
+ const danger=sunny()&&!sheltered()&&left<=0&&mode!=='party';
  document.body.classList.toggle('hot',sunny()&&!busy());document.body.classList.toggle('risk',danger);
  sun.textContent=sunny()?(danger?'−2 / с':left>0?'Защита '+left+' с':inShop()?'Тень '+Math.ceil(shopLeft)+' с':'В тени'):'';
 }
 function weather(dt){
- let previous=clock;clock+=dt;
+ let previous=clock;clock+=dt;daily(dt);
  if(!atHome()&&!busy())shield=0;
- if(clock>=nextSun&&!busy()){shopLeft=12;until=clock+40;nextSun=clock+95+Math.random()*85;note('Жара! Ищи укрытие')}
- let exposed=Math.max(0,Math.min(until,clock)-previous);
+ if(clock>=nextSun&&!busy()&&!night&&clock%60<48){shopLeft=12;until=clock+40;nextSun=clock+95+Math.random()*85;note('Жара! Ищи укрытие')}
+ let exposed=night?0:Math.max(0,Math.min(until,clock)-previous);
  if(inShop()){const safe=Math.min(exposed,shopLeft);shopLeft-=safe;exposed-=safe}
  if((atHome()||busy())&&shield>previous)exposed=Math.min(exposed,Math.max(0,clock-shield));
  if(!sheltered()&&exposed>0&&!(mode==="party"&&healSun))hp=Math.max(0,hp-exposed*2);
- if(hp<=0&&!busy()){goal='Больница';stop();keys.clear();pos=clinic;mode='inside';hp=25;note('Перегрев · Ты в больнице')}
+ if(hp<=0&&!busy()){goal='Больница';stop();keys.clear();pos=clinic;mode='inside';hp=25;note('Ты в больнице · Здоровье 25')}
  healthUI()
 }
-pills.onclick=()=>{if(!atHome()||clock<shield)return;hp=Math.min(100,hp+15);shield=clock+15;balance=Math.max(0,balance-5);setBalance(balance);healthUI();note('Здоровье +15 · Грех +5 · Защита 15 с')};
+pills.onclick=()=>{if(!atHome()||stock<=0)return;stock--;pills.dataset.count=stock;recover();hp=Math.min(100,hp+15);shield=clock+15;balance=Math.max(0,balance-5);setBalance(balance);healthUI();note('Здоровье +15 · Грех +5 · Защита 15 с')};
 function travel(type,p){
  if(busy()||mode==='bus')return;
  stop();keys.clear();mode='travel';goal=type;go(p)
@@ -222,9 +261,9 @@ function advance(){
  if(busy()){
  total=Math.min(duration,(performance.now()-startAt)/1000);
  elapsed=total%showTime;
- balance=initial+(clamp(initial+(mode==='pray'||healSun?10:-10),0,100)-initial)*total/duration;
+ balance=initial+(clamp(initial+(mode==='pray'?2:-10),0,100)-initial)*total/duration;
  if(healSun){const earned=20*total/duration;hp=Math.min(100,hp+earned-hp0);hp0=earned;}setBalance(balance);
- if(total>=duration){for(const a of Object.values(tracks)){a.pause();a.currentTime=0}elapsed=showTime;mode='inside'}
+ if(total>=duration){for(const a of Object.values(tracks)){a.pause();a.currentTime=0}if(mode==='party')recover();elapsed=showTime;mode='inside'}
  }
  controls()
 }
