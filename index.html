@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Parko · Прогулка · 17</title>
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Parko · Прогулка · 18</title>
 <style>nav,footer{opacity:var(--ui,1)}footer button.coin:disabled{filter:grayscale(.8) brightness(.66)}footer button.coin:enabled{cursor:pointer}footer button.coin:enabled:active{transform:scale(.94)}
 *{box-sizing:border-box;touch-action:none;user-select:none}
 :root{--d:clamp(48px,9vmin,82px);--gap:clamp(9px,2vmin,22px);--top:max(var(--gap),env(safe-area-inset-top))}
@@ -402,11 +402,11 @@ function foodScene(g){
    
    g.restore()
  }else{
-   const a=1-mom.visit/1.65;
+   const a=clamp(1-mom.visit/1.65,0,1);
    g.translate(W/2,H*.5);
-   badge(g,0,0,m*.31,'#fff3d3');
-   if(a<.55&&groceries.naturalWidth){let s=m*.25*(1-a);g.drawImage(groceries,-s/2,-s/2,s,s)}
-   else {g.fillStyle='#ed3746';g.font='bold '+m*.2+'px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('♥',0,0)}
+   g.globalAlpha=clamp((1-a)*3,0,1);
+   const size=m*.25*(1-ease(a)*.75);
+   if(groceries.naturalWidth)g.drawImage(groceries,-size/2,-size/2,size,size);
  }
  g.restore()
 }
@@ -588,11 +588,11 @@ function nightEvent(dt){
  }else if(eventType==='run'){
   if(dist(pos,home)<1){finishRun();return}
   runTime+=dt;
-  const drain=runTime<=1.5?2:16;
+  const drain=runTime<=5?1:7;
   hp=Math.max(0,hp-drain*dt);
   dayLabel.textContent='Ночь '+day+' · Бегом домой! '+Math.ceil(hp)+' ♥';
   if(!hp){gameOver('Не успел домой');return}
-  if(runTime>=2&&dispatch){effect(siren);eventType='pickup';eventTime=0;stop();vanDir=pos[0]>890?1:-1}
+  if(runTime>=7&&dispatch){effect(siren);eventType='pickup';eventTime=0;stop();vanDir=pos[0]>890?1:-1}
  }else if(eventType==='pickup'){
   dayLabel.textContent='Ночь '+day+' · Едет скорая';
   if(eventTime>=1.9){eventType='van';eventTime=0;go(north);vanDir=-1}
@@ -824,7 +824,7 @@ function dynamicCamera(dt){
   [u,v]=goal==='Дом'?[1415,192]:goal==='Maxima'?[575,186]:goal==='Rimi'?[1080,186]:dist(pos,north)<2?[265,450]:[305,670];
   z=base*1.38*zoom;speed=6;
  }
- if(eventType){z=eventType==="drink"?Math.max(1.65,base):eventType==="run"?base:Math.max(minScale(),base*.72);speed=10}
+ if(eventType){z=eventType==="drink"?Math.max(1.65,base):eventType==="run"?base*.8:Math.max(minScale(),base*.72);speed=10}
  else if(override!==null&&!busy()){z=override;speed=22;if(mode==='walk'||mode==='travel')zoom=z/base}
  if(speaking){z=minScale();u=887;v=443.5;speed=6}
  z=Math.max(minScale(),z);
@@ -951,7 +951,7 @@ function tick(t){
  if(mode==="walk"&&(dx||dy)&&!route.length){let a=nearest(pos),choices=[a.i,a.j];for(let k of [a.i,a.j])if(dist(pos,pts[k])<1)for(let [i,j] of edges)if(i==k||j==k)choices.push(i==k?j:i);
  let best=.38;for(let k of choices){let b=pts[k],l=dist(pos,b),s=((b[0]-pos[0])*dx+(b[1]-pos[1])*dy)/l;if(l>0.1&&s>best){best=s;route=[b]}}}
  let old=pos;
- if(route.length){let b=route[0],l=dist(pos,b),r=dt*(eventType==="run"?165:eventType==="van"?455:79);if(l<=r)pos=route.shift();else pos=pos.map((x,i)=>x+(b[i]-x)*r/l);if(keys.size)route=[]}
+ if(route.length){let b=route[0],l=dist(pos,b),r=dt*(eventType==="run"?185:eventType==="van"?455:79);if(l<=r)pos=route.shift();else pos=pos.map((x,i)=>x+(b[i]-x)*r/l);if(keys.size)route=[]}
  if(eventType==='run'&&dist(pos,home)<1){finishRun()}else if(!eventType&&mode==='walk'&&dist(pos,home)<.01&&dist(old,home)>.01&&!route.length){mode='inside';goal='Дом';stop();controls()}
  let m=dist(pos,old),vx=pos[0]-old[0],vy=pos[1]-old[1];
  if(m>.001){
