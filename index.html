@@ -1,4 +1,4 @@
-<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Parko · Прогулка · 18</title>
+<!doctype html><html lang="ru"><meta charset=utf-8><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Parko · Прогулка · 19</title>
 <style>nav,footer{opacity:var(--ui,1)}footer button.coin:disabled{filter:grayscale(.8) brightness(.66)}footer button.coin:enabled{cursor:pointer}footer button.coin:enabled:active{transform:scale(.94)}
 *{box-sizing:border-box;touch-action:none;user-select:none}
 :root{--d:clamp(48px,9vmin,82px);--gap:clamp(9px,2vmin,22px);--top:max(var(--gap),env(safe-area-inset-top))}
@@ -633,19 +633,25 @@ function daily(dt){
  if(weak&&mode!=='party')hp=Math.max(0,hp-dt*.55);
  document.body.classList.toggle('night',night);
  dayLabel.classList.toggle('bad',weak);
- const label=night?'Ночь':busy()?(mode==='party'?'Грех ↑':'Целомудрие ↑ · Грех ↓'):sunny()&&sheltered()?(inShop()&&taken<dose?'В тени · '+Math.ceil(shopLeft)+' с':'Защита от солнца'):weak?'Здоровье ↓':'';
+ const label=night?'Ночь':busy()?(mode==='party'?'Грех ↑':'Целомудрие ↑ · Грех ↓'):sunny()&&sheltered()?(inShop()?'В тени · '+Math.ceil(shopLeft)+' с':'Защита от солнца'):weak?'Здоровье ↓':'';
  if(dayLabel.textContent!==label)dayLabel.textContent=label;
  if(pills.dataset.count!=stock)pills.dataset.count=stock;
 }
 let shopLeft=12;
 const inShop=()=>mode==='inside'&&(goal==='Maxima'||goal==='Rimi');
-const sheltered=()=>mode==='bus'||(mode==='inside'&&goal==='Больница')||(inShop()&&shopLeft>0)||(dose>0&&taken>=dose);
+function sheltered(){
+ if(mode==='walk'||mode==='travel')return false;
+ if(inShop())return shopLeft>0;
+ if(mode==='bus'||(mode==='inside'&&goal==='Больница'))return true;
+ return mode==='party'||((atHome()||mode==='pray')&&dose>0&&taken>=dose)
+}
+const inDirectSun=()=>!ended&&!wardOpen&&!eventType&&playing&&sunny()&&!sheltered();
 const sunny=()=>!night&&clock<until;
 function note(msg){notice.textContent=msg;notice.style.opacity=1;clearTimeout(note.timer);note.timer=setTimeout(()=>notice.style.opacity=0,2300)}
 function healthUI(){
- dialUpdate();life.style.setProperty('--v',hp/100);life.parentElement.setAttribute('aria-valuenow',Math.round(hp));score.textContent=Math.round(hp);
- const left=dose>0&&taken>=dose?1:0;pills.dataset.time='';
- const danger=!ended&&!wardOpen&&!eventType&&playing&&sunny()&&!sheltered()&&left<=0&&mode!=='party';
+ dialUpdate();life.style.setProperty('--v',hp/100);life.parentElement.setAttribute('aria-valuenow',Math.ceil(hp));score.textContent=Math.ceil(hp);
+ pills.dataset.time='';
+ const danger=inDirectSun();
  document.body.classList.toggle('hot',!ended&&!wardOpen&&playing&&sunny()&&mode!=='party');document.body.classList.toggle('risk',danger);
  const warn=danger?(atHome()?'☀ ЖАРА!<small>'+(taken?'Ещё таблетка':'Нужна защита')+'</small>':inShop()?'☀ УКРОЙСЯ!<small>Тень исчезла</small>':'☀ УКРОЙСЯ!<small>Здоровье ↓</small>'):'';
  if(sun.innerHTML!==warn)sun.innerHTML=warn;
@@ -656,9 +662,9 @@ function weather(dt){
  let previous=clock;clock+=dt;daily(dt);updateMom(dt);if(ended||eventType)return;
  
  let exposed=night?0:Math.max(0,Math.min(until,clock)-previous);
- if(inShop()&&taken<dose){const safe=Math.min(exposed,shopLeft);shopLeft-=safe;exposed-=safe}
+ if(inShop()){const safe=Math.min(exposed,shopLeft);shopLeft-=safe;exposed-=safe}
  
- const sunDamage=!sheltered()&&mode!=='party'?exposed*2:0;
+ const sunDamage=inDirectSun()?exposed*2:0;
  const burned=hp>0&&sunDamage>=hp;
  hp=Math.max(0,hp-sunDamage);
  if(hp<=0){gameOver(burned?'Солнце · Здоровье 0':'Здоровье закончилось');return}
@@ -683,7 +689,7 @@ hospital.onclick=()=>{if(!mom.bag&&day<eligible){note('Лечение досту
 homeAction.onclick=()=>{
  if(wardOpen||mode==='bus'||busy()||eventType)return;
  playing=true;
- if(atHome()){stop();mode='walk';go([1397,297])}
+ if(atHome()){stop();mode='walk';goal='';go([1397,297]);healthUI()}
  else if(dist(pos,home)<1){stop();pos=home;goal='Дом';mode='inside';controls()}
  controls()
 };
